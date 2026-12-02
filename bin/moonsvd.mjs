@@ -7,6 +7,7 @@ const usage = [
   '  check <file.svd>',
   '  lookup <file.svd> <Peripheral.Register>',
   '  at <file.svd> <address>',
+  '  decode <file.svd> <Peripheral.Register> <value>',
   '  diff <before.svd> <after.svd>',
 ].join('\n');
 
@@ -51,9 +52,9 @@ async function main(args) {
     console.log(usage);
     return 0;
   }
-  const [command, path, extra] = args;
+  const [command, path, extra, value] = args;
   const counts = new Map([
-    ['inspect', 2], ['check', 2], ['lookup', 3], ['at', 3], ['diff', 3],
+    ['inspect', 2], ['check', 2], ['lookup', 3], ['at', 3], ['decode', 4], ['diff', 3],
   ]);
   if (counts.get(command) !== args.length) {
     console.error(usage);
@@ -69,7 +70,8 @@ async function main(args) {
     throw error;
   }
   const text = readSvd(path);
-  const other = command === 'diff' ? readSvd(extra) : (extra ?? '');
+  const other = command === 'diff' ? readSvd(extra)
+    : command === 'decode' ? JSON.stringify([extra, value]) : (extra ?? '');
   const { code, report } = JSON.parse(bridge.execute(command, text, other));
   if (report.error) printError(report.error);
   else console.log(JSON.stringify(report, null, 2));

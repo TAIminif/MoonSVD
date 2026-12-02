@@ -16,6 +16,26 @@ pub fn Device::at(self : Device, address : UInt64) -> Array[Register] {
 }
 
 ///|
+fn decoded_field_value(field : Field, size : Int32, value : UInt64) -> UInt64? {
+  if size < 1 || size > 64 {
+    return None
+  }
+  let size = size.to_uint64()
+  if field.bit_width == 0UL ||
+    field.bit_offset >= size ||
+    field.bit_width > size - field.bit_offset {
+    return None
+  }
+  let shifted = value >> field.bit_offset.to_int()
+  let mask = if field.bit_width == 64UL {
+    uint_limit
+  } else {
+    (1UL << field.bit_width.to_int()) - 1UL
+  }
+  Some(shifted & mask)
+}
+
+///|
 /// Interpret a register value as one of its named fields.
 pub fn Register::decode_field(
   self : Register,
@@ -24,20 +44,20 @@ pub fn Register::decode_field(
 ) -> UInt64? {
   for field in self.fields {
     if field.name == field_name {
-      let size = self.size.to_uint64()
-      if field.bit_width == 0UL ||
-        field.bit_offset >= size ||
-        field.bit_width > size - field.bit_offset {
-        return None
-      }
-      let shifted = value >> field.bit_offset.to_int()
-      let mask = if field.bit_width == 64UL {
-        uint_limit
-      } else {
-        (1UL << field.bit_width.to_int()) - 1UL
-      }
-      return Some(shifted & mask)
+      return decoded_field_value(field, self.size, value)
     }
   }
   None
+}
+
+///|
+/// Decode all declared fields in their resolved order in one pass.
+/// Invalid field ranges produce None; valid zero values produce Some(0).
+pub fn Register::decode_fields(
+  self : Register,
+  value : UInt64,
+) -> Array[(String, UInt64?)] {
+  self.fields.map(field => {
+    (field.name, decoded_field_value(field, self.size, value))
+  })
 }

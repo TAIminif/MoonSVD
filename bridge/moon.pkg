@@ -1,5 +1,6 @@
 import {
   "guoqi/moonsvd" @svd,
+  "moonbitlang/core/json",
   "moonbitlang/core/string",
 }
 

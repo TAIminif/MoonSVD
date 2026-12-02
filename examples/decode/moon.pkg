@@ -1,0 +1,5 @@
+import {
+  "guoqi/moonsvd" @svd,
+}
+
+pkgtype(kind: "executable")

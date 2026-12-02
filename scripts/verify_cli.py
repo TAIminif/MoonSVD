@@ -243,6 +243,74 @@ def verify_address_lookup():
             cli("at", path, invalid, code=2, diagnostic="expected an unsigned 64-bit address")
 
 
+def verify_value_decoding():
+    fixture = FIXTURES / "timer-v1.svd"
+    expected_fields = [
+        {"name": "ENABLE", "value": "0x1"},
+        {"name": "MODE", "value": "0x2"},
+    ]
+    for argument in ["33", "0x21", "0b10_0001", "0o41"]:
+        report = cli("decode", fixture, "TIMER1.CTRL", argument)
+        assert report == {
+            "path": "TIMER1.CTRL", "address": "0x40000100", "size": 32,
+            "value": "0x21", "fields": expected_fields, "invalidFields": [],
+        }
+    assert cli("decode", fixture, "TIMER0.CAPTURE[0]", "0")["fields"] == []
+    cli("decode", fixture, "MISSING", "0", code=1, diagnostic="was not found")
+    cli("decode", fixture, "bad\nname", "0", code=1, diagnostic="bad\\u000aname")
+    cli("decode", fixture, "TIMER0.CTRL", str(1 << 32), code=2,
+        diagnostic="wider than the register")
+    for value in ["", "-1", "+1", str(1 << 64), "0x", "1.5", "1e3", "0" * 129]:
+        cli("decode", fixture, "TIMER0.CTRL", value, code=2,
+            diagnostic="expected an unsigned 64-bit register value")
+    report = cli("decode", FIXTURES / "bad-field.svd", "TIMER.CTRL", "0", code=1)
+    assert report["fields"] == [{"name": "BAD", "value": None}]
+    assert report["invalidFields"] == ["BAD"]
+    with TemporaryDirectory(prefix="moonsvd-value-") as work:
+        path = Path(work, "wide.svd")
+        path.write_text(
+            "<device><name>D</name><size>64</size><peripherals><peripheral>"
+            "<name>P</name><baseAddress>0</baseAddress><registers><register>"
+            "<name>R</name><addressOffset>0</addressOffset><fields>"
+            "<field><name>FULL</name><bitRange>[63:0]</bitRange></field>"
+            "<field><name>HIGH</name><bitOffset>60</bitOffset><bitWidth>4</bitWidth></field>"
+            "<field><name>LOW</name><bitOffset>0</bitOffset><bitWidth>4</bitWidth></field>"
+            "</fields></register></registers></peripheral></peripherals></device>",
+            encoding="utf-8",
+        )
+        raw = 0xF000000000000001
+        for argument in [str(raw), hex(raw)]:
+            report = cli("decode", path, "P.R", argument)
+            assert report["value"] == hex(raw)
+            assert report["fields"] == [
+                {"name": "FULL", "value": hex(raw)},
+                {"name": "HIGH", "value": "0xf"},
+                {"name": "LOW", "value": "0x1"},
+            ]
+        maximum = cli("decode", path, "P.R", str((1 << 64) - 1))
+        assert maximum["fields"][0]["value"] == "0xffffffffffffffff"
+        assert cli("decode", path, "P.R", "0")["fields"][0]["value"] == "0x0"
+    payloads = ["{", "null", "[]", '["TIMER0.CTRL"]', '[0,"1"]',
+                '[[[[["nested"]]]]]']
+    program = """
+import { readFileSync } from 'node:fs';
+import { execute } from './_build/js/release/build/bridge/bridge.js';
+const source = readFileSync(process.argv[1], 'utf8');
+const payloads = JSON.parse(process.argv[2]);
+payloads.push(JSON.stringify('x'.repeat(32769)));
+for (const payload of payloads) {
+  const result = JSON.parse(execute('decode', source, payload));
+  if (result.code !== 2 || typeof result.report.error !== 'string') {
+    throw new Error('Malformed decode arguments were not rejected');
+  }
+}
+"""
+    subprocess.run(
+        ["node", "--input-type=module", "-e", program, str(fixture), json.dumps(payloads)],
+        cwd=ROOT, check=True, capture_output=True, timeout=45,
+    )
+
+
 def verify_access_behavior():
     before = FIXTURES / "status-v1.svd"
     after = FIXTURES / "status-v2.svd"
@@ -380,6 +448,11 @@ def verify_register(path, source, check):
         assert int(field["bitOffset"]) == offset, wanted
         assert int(field["bitWidth"]) == width, wanted
         assert field["access"] == canonical_access(target.findtext("access") or access), wanted
+        probe = 0xA5A5A5A5A5A5A5A5 & ((1 << register["size"]) - 1)
+        decoded = cli("decode", path, wanted, str(probe))
+        assert int(decoded["value"], 16) == probe, wanted
+        decoded_field = next(item for item in decoded["fields"] if item["name"] == check.field)
+        assert int(decoded_field["value"], 16) == (probe >> offset) & ((1 << width) - 1), wanted
     return f"{wanted} = {address:#x}"
 
 
@@ -416,6 +489,7 @@ def main():
     options = parser.parse_args()
     verify_fixtures()
     verify_address_lookup()
+    verify_value_decoding()
     verify_access_behavior()
     verify_register_aliases()
     if options.official:

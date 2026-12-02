@@ -86,6 +86,7 @@ pub struct Register {
   line : Int32
 }
 pub fn Register::decode_field(Self, String, UInt64) -> UInt64?
+pub fn Register::decode_fields(Self, UInt64) -> Array[(String, UInt64?)]
 pub fn Register::json(Self) -> @json.Json
 
 pub enum WriteConstraint {
