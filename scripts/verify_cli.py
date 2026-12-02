@@ -298,6 +298,7 @@ import { execute } from './_build/js/release/build/bridge/bridge.js';
 const source = readFileSync(process.argv[1], 'utf8');
 const payloads = JSON.parse(process.argv[2]);
 payloads.push(JSON.stringify('x'.repeat(32769)));
+payloads.push('['.repeat(10000) + '0' + ']'.repeat(10000));
 for (const payload of payloads) {
   const result = JSON.parse(execute('decode', source, payload));
   if (result.code !== 2 || typeof result.report.error !== 'string') {

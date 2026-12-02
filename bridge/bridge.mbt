@@ -26,7 +26,7 @@ fn decode_reply(device : @svd.Device, payload : String) -> String {
   if payload.length() > 32_768 {
     return error_reply(2, "decode arguments are too long")
   }
-  let arguments = @json.parse(payload[:], max_nesting_depth=4) catch {
+  let arguments = @json.parse(payload[:]) catch {
     _ => return error_reply(2, "decode expects a register path and value")
   }
   let (path, raw) = match arguments {

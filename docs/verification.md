@@ -39,7 +39,7 @@ python scripts/verify_cli.py --official
 
 ## 初次准备
 
-项目要求 `moonc` 不低于 0.10.16。本地使用 `moonc v0.10.22` 完成检查、测试、JS 构建、示例、CLI 和源码打包。Linux CI 安装官方稳定版，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。
+项目要求 `moonc` 不低于 0.10.16。本地使用 `moonc v0.10.22` 完成检查、测试、JS 构建、示例、CLI 和源码打包。Linux CI 安装官方工具链，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。
 
 ## 发布与安装验证
 
