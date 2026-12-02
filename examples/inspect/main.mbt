@@ -7,7 +7,8 @@ fn main {
     #|<fields><field><name>EN</name><bitOffset>0</bitOffset></field></fields>
     #|</register></registers></peripheral></peripherals></device>
   let device = try! @svd.parse(xml)
-  let control = device.find("TIMER.CTRL").unwrap()
+  let index = device.index()
+  let control = index.find("TIMER.CTRL").unwrap()
   let enabled = control.decode_field("EN", 1UL).unwrap()
   println(
     "\{control.path} @ \{control.address.to_string(radix=16)}, EN=\{enabled}",

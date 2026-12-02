@@ -42,6 +42,7 @@ pub struct Device {
 pub fn Device::at(Self, UInt64) -> Array[Register]
 pub fn Device::diff(Self, Self) -> Array[Change]
 pub fn Device::find(Self, String) -> Register?
+pub fn Device::index(Self) -> RegisterIndex
 pub fn Device::json(Self) -> @json.Json
 pub fn Device::lint(Self) -> Array[Diagnostic]
 
@@ -88,6 +89,12 @@ pub struct Register {
 pub fn Register::decode_field(Self, String, UInt64) -> UInt64?
 pub fn Register::decode_fields(Self, UInt64) -> Array[(String, UInt64?)]
 pub fn Register::json(Self) -> @json.Json
+
+pub struct RegisterIndex {
+  // private fields
+}
+pub fn RegisterIndex::at(Self, UInt64) -> Array[Register]
+pub fn RegisterIndex::find(Self, String) -> Register?
 
 pub enum WriteConstraint {
   AsRead(Bool)

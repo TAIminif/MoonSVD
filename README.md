@@ -39,7 +39,7 @@ node bin/moonsvd.mjs diff fixtures/status-v1.svd fixtures/status-v2.svd
 安装 [guoqi/moonsvd](https://mooncakes.io/docs/guoqi/moonsvd) 作为项目依赖：
 
 ```sh
-moon add guoqi/moonsvd@0.4.0
+moon add guoqi/moonsvd@0.5.0
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -57,6 +57,16 @@ moon run examples/inspect
 ```
 
 示例输出 `TIMER.CTRL @ 40000004, EN=1`。
+
+应用需要反复查询同一个设备时，可先构建 `RegisterIndex`：
+
+```moonbit
+let index = device.index()
+let control = index.find("TIMER.CTRL")
+let views = index.at(0x40000004UL)
+```
+
+索引构建一次，后续按路径或起始地址通过查找表查询，避免每次遍历全部寄存器。`at` 保留同地址的全部视图，并返回独立的结果数组。索引固定构建时的路径、地址及寄存器集合；修改 `Device.registers` 的集合内容后应重新构建索引。寄存器记录与原模型共享。
 
 批量位域解码示例见 [examples/decode](examples/decode/main.mbt)：
 
@@ -96,7 +106,7 @@ python scripts/verify_cli.py --official
 
 RP2350 样本中的四个 16 位寄存器继承了 32 位复位掩码。`check` 报告四条 `reset-mask-width` 诊断并返回退出码 1，验证脚本逐项核对这些预期结果。
 
-已发布 `guoqi/moonsvd@0.4.0`，并在独立项目中完成安装和运行验证。工程检查与发布证据见[终验自查](docs/acceptance.md)。
+已发布 `guoqi/moonsvd@0.5.0`，并在独立项目中完成安装和运行验证。工程检查与发布证据见[终验自查](docs/acceptance.md)。
 
 版本变化见[更新记录](CHANGELOG.md)。
 
