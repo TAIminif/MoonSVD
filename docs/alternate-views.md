@@ -50,7 +50,7 @@ moon test --target native --deny-warn
 python scripts/verify_cli.py --official
 ```
 
-72 项核心测试中包含本次新增的 19 项回归。CLI 验证使用独立 XML 解析计算两组字段预期值，核对完整视图集合、分组选择、解码、重排和逐视图差异，另保留六份固定哈希厂商样本回归。
+73 项核心测试中包含本次新增的 20 项回归。CLI 验证使用独立 XML 解析计算两组字段预期值，核对完整视图集合、分组选择、解码、重排和逐视图差异，另保留六份固定哈希厂商样本回归。
 
 样例另经官方 XSD 1.3.13 校验。固定来源为 [svd-spec b453593 的 CMSIS-SVD.xsd](https://github.com/Open-CMSIS-Pack/svd-spec/blob/b4535932500f3113d57bd2d9d245c950d3a45073/schema/CMSIS-SVD.xsd)，SHA-256 为 `67f2c16a756d5d3b75a9579d75052655c46a10486261837db51b7f0b1276a723`。样例 SHA-256 为 `819dbdd9e492af6db9605928d5af6f43782677c1ea0e3a1297d99c1f31f99c76`（LF 文本字节）。可在安装 `lxml==6.1.1` 后，下载上述固定版本的 XSD，在仓库根目录执行：
 

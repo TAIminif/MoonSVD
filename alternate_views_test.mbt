@@ -345,3 +345,23 @@ test "NUL cannot enter private view keys from XML text or references" {
     }
   }
 }
+
+///|
+test "a derived owner cannot reuse a cluster name for a grouped register" {
+  let extra = "<peripheral derivedFrom=\"P\"><name>Q</name><baseAddress>0x50000000</baseAddress><registers>" +
+    view_register("READ") +
+    "</registers></peripheral>"
+  try
+    @moonsvd.parse(
+      view_device(
+        "<cluster><name>R</name><addressOffset>0</addressOffset></cluster>",
+        extra~,
+      ),
+    )
+  catch {
+    @moonsvd.Invalid(_, _, detail) =>
+      assert_true(detail.contains("incompatible declaration kinds"))
+  } noraise {
+    _ => fail("mixed declaration kinds were accepted")
+  }
+}

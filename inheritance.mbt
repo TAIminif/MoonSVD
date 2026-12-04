@@ -131,6 +131,7 @@ fn Resolver::child_lookup(
   if context is Some(item) &&
     item.node.property("alternateGroup") is Some(group) {
     let matching = effective.filter(path => {
+      self.definition(path).node.name == "register" &&
       self.cached.get(path).unwrap().text("alternateGroup") == Some(group)
     })
     if matching.length() == 1 {
@@ -171,8 +172,16 @@ fn Resolver::distinct_children(
 ) -> Array[String] raise SvdError {
   let result = []
   let positions : Map[(String, String?), Int32] = Map([])
+  let kinds : Map[String, String] = Map([])
   for path in paths {
     let declaration = self.definition(path)
+    if kinds.get(declaration.name) is Some(kind) &&
+      kind != declaration.node.name {
+      raise declaration.node.invalid(
+        "incompatible declaration kinds for '\{logical_path(path)}'",
+      )
+    }
+    kinds[declaration.name] = declaration.node.name
     let group = if declaration.node.name == "register" {
       self.resolve(path, depth~).text("alternateGroup")
     } else {

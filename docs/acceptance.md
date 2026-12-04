@@ -10,7 +10,7 @@
 | 4. README 与复现 | README 包含目标、工具链最低版本、Git 克隆、构建、CLI 调用、Mooncakes 安装、包引用和输出说明。 |
 | 5. 持续集成 | [CI 配置](../.github/workflows/ci.yml)覆盖格式、编译器版本、检查、构建、测试、运行示例、CLI、外部样本及源码打包；运行结果见 [GitHub Actions](https://github.com/TAIminif/MoonSVD/actions/workflows/ci.yml)。 |
 | 6. 可运行示例 | `moon run examples/inspect` 输出 `TIMER.CTRL @ 40000004, EN=1`；`moon run examples/views` 展示同名同址的全部视图和分组选择；另有批量位域解码、文件查询、错误校验和版本差异样例。 |
-| 7. 核心测试 | 72 项核心测试在 wasm-gc、wasm、js、native 四个后端通过，覆盖继承、数组、边界、别名、校验、差异、JSON、XML 声明、批量位域解码、查询索引及同名同址替代视图。CLI 脚本独立核对退出码及六份固定哈希厂商样本。 |
+| 7. 核心测试 | 73 项核心测试在 wasm-gc、wasm、js、native 四个后端通过，覆盖继承、数组、边界、别名、校验、差异、JSON、XML 声明、批量位域解码、查询索引及同名同址替代视图。CLI 脚本独立核对退出码及六份固定哈希厂商样本。 |
 | 8. Mooncakes 发布 | [guoqi/moonsvd@0.6.0](https://mooncakes.io/docs/guoqi/moonsvd@0.6.0) 已公开发布，已在独立项目中从注册表安装，并在三个后端运行公开 API。源码地址指向本 GitHub 仓库。 |
 | 9. 开源许可证 | 根 [LICENSE](../LICENSE) 为 Apache-2.0。通用 XML 依赖及其传递依赖声明 Apache-2.0；原创样例随项目分发，厂商样本按来源链接和固定哈希获取，仓库不打包重分发这些样本。 |
 

@@ -13,7 +13,7 @@ python scripts/verify_cli.py --official
 
 ## 同名同址替代寄存器
 
-`alternate_views_test.mbt` 与继承白盒测试新增 19 项回归，覆盖不同分组、默认无分组视图、不同位宽、同名位域、嵌套数组、派生外设覆盖、分组继承、引用歧义、查询索引、逐视图比较、重复身份及私有键隔离。`scripts/verify_cli.py` 使用 Python ElementTree 独立读取原创样例的分组和位域，核对按地址查询、显式分组选择、解码、重排、单视图修改和删除。
+`alternate_views_test.mbt` 与继承白盒测试新增 20 项回归，覆盖不同分组、默认无分组视图、不同位宽、同名位域、嵌套数组、派生外设覆盖、分组继承、引用歧义、查询索引、逐视图比较、重复身份及私有键隔离。`scripts/verify_cli.py` 使用 Python ElementTree 独立读取原创样例的分组和位域，核对按地址查询、显式分组选择、解码、重排、单视图修改和删除。
 
 `fixtures/alternate-views.svd` 已使用官方 XSD 及 lxml 6.1.1 完成独立合规校验。规范版本、哈希及复现命令见[同名视图兼容说明](alternate-views.md)。这项验证确认该样例合法，不代表 MoonSVD 实现完整 XSD 校验。
 
