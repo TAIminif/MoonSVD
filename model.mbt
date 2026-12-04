@@ -155,16 +155,18 @@ fn Expansion::record(
   self : Expansion,
   path : String,
   node : Node,
+  identity~ : String? = None,
 ) -> Unit raise SvdError {
+  let identity = identity.unwrap_or(path)
   self.count += 1
   if self.count > 250_000 {
     raise node.invalid("SVD expanded instance limit exceeded")
   }
   self.name_budget.reserve(path, node)
-  if self.names.contains(path) {
-    raise node.invalid("expanded name collision '\{path}'")
+  if self.names.contains(identity) {
+    raise node.invalid("expanded name collision '\{logical_path(path)}'")
   }
-  self.names[path] = true
+  self.names[identity] = true
 }
 
 ///|
@@ -172,6 +174,7 @@ fn Expansion::fields(
   self : Expansion,
   children : Array[String],
   parent : String,
+  group : String?,
   default_access : String?,
   default_constraint : WriteConstraint?,
 ) -> Array[Field] raise SvdError {
@@ -183,7 +186,16 @@ fn Expansion::fields(
     let access = checked_access(resolved.text("access"), default_access, node)
     let behavior = resolved.behavior(default_constraint)
     for field in resolved.instances() {
-      self.record("\{parent}.\{field.name}", node)
+      // The view key repeats its group for each concrete field. Charge that
+      // storage to the existing cumulative name budget before allocating it.
+      if group is Some(group) {
+        self.name_budget.reserve(group, node)
+      }
+      self.record(
+        "\{parent}.\{field.name}",
+        node,
+        identity=Some(view_identity("\{parent}.\{field.name}", group)),
+      )
       result.push({
         name: field.name,
         bit_offset: checked_add(offset, field.offset, node),
@@ -219,7 +231,8 @@ fn Expansion::visit(
   }
   let offset = match item.num(address_tag) {
     Some(value) => value
-    None => raise node.invalid("missing <\{address_tag}> for '\{path}'")
+    None =>
+      raise node.invalid("missing <\{address_tag}> for '\{logical_path(path)}'")
   }
   for instance in item.instances() {
     let key = if parent == "" {
@@ -227,7 +240,13 @@ fn Expansion::visit(
     } else {
       "\{parent}.\{instance.name}"
     }
-    self.record(key, node)
+    let alternate_group = if node.name == "register" {
+      item.text("alternateGroup")
+    } else {
+      None
+    }
+    let identity = view_identity(key, alternate_group)
+    self.record(key, node, identity=Some(identity))
     let address = checked_add(
       checked_add(base, offset, node),
       instance.offset,
@@ -244,7 +263,6 @@ fn Expansion::visit(
       }
       let behavior = item.behavior(None)
       let alternate_register = item.text("alternateRegister")
-      let alternate_group = item.text("alternateGroup")
       for label in [alternate_register, alternate_group] {
         if label is Some(value) {
           self.name_budget.reserve(value, node)
@@ -263,8 +281,9 @@ fn Expansion::visit(
         alternate_register,
         alternate_group,
         fields: self.fields(
-          item.children.paths,
+          self.resolver.children(item.children),
           key,
+          alternate_group,
           defaults.access,
           behavior.write_constraint,
         ),
@@ -274,7 +293,7 @@ fn Expansion::visit(
       if node.name == "peripheral" {
         self.peripherals.push(key)
       }
-      for child in item.children.paths {
+      for child in self.resolver.children(item.children) {
         self.visit(child, key, address, defaults, depth + 1)
       }
     }

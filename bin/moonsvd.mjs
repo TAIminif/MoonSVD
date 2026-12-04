@@ -5,9 +5,9 @@ const usage = [
   'MoonSVD commands',
   '  inspect <file.svd>',
   '  check <file.svd>',
-  '  lookup <file.svd> <Peripheral.Register>',
+  '  lookup <file.svd> <Peripheral.Register> [--group <name>]',
   '  at <file.svd> <address>',
-  '  decode <file.svd> <Peripheral.Register> <value>',
+  '  decode <file.svd> <Peripheral.Register> <value> [--group <name>]',
   '  diff <before.svd> <after.svd>',
 ].join('\n');
 
@@ -56,7 +56,10 @@ async function main(args) {
   const counts = new Map([
     ['inspect', 2], ['check', 2], ['lookup', 3], ['at', 3], ['decode', 4], ['diff', 3],
   ]);
-  if (counts.get(command) !== args.length) {
+  const count = counts.get(command);
+  const hasGroup = ['lookup', 'decode'].includes(command) && args.length === count + 2
+    && args[count] === '--group';
+  if (count !== args.length && !hasGroup) {
     console.error(usage);
     return 2;
   }
@@ -70,9 +73,12 @@ async function main(args) {
     throw error;
   }
   const text = readSvd(path);
+  const group = hasGroup ? [args[count + 1]] : [];
   const other = command === 'diff' ? readSvd(extra)
-    : command === 'decode' ? JSON.stringify([extra, value]) : (extra ?? '');
-  const { code, report } = JSON.parse(bridge.execute(command, text, other));
+    : command === 'decode' ? JSON.stringify([extra, value, ...group])
+    : hasGroup ? JSON.stringify([extra, ...group]) : (extra ?? '');
+  const operation = command === 'lookup' && hasGroup ? 'lookup-view' : command;
+  const { code, report } = JSON.parse(bridge.execute(operation, text, other));
   if (report.error) printError(report.error);
   else console.log(JSON.stringify(report, null, 2));
   return code;

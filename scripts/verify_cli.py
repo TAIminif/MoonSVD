@@ -254,6 +254,7 @@ def verify_value_decoding():
         assert report == {
             "path": "TIMER1.CTRL", "address": "0x40000100", "size": 32,
             "value": "0x21", "fields": expected_fields, "invalidFields": [],
+            "alternateGroup": None,
         }
     assert cli("decode", fixture, "TIMER0.CAPTURE[0]", "0")["fields"] == []
     cli("decode", fixture, "MISSING", "0", code=1, diagnostic="was not found")
@@ -310,6 +311,64 @@ for (const payload of payloads) {
         ["node", "--input-type=module", "-e", program, str(fixture), json.dumps(payloads)],
         cwd=ROOT, check=True, capture_output=True, timeout=45,
     )
+
+
+def verify_alternate_views():
+    fixture = FIXTURES / "alternate-views.svd"
+    source = ElementTree.parse(fixture).getroot()
+    nodes = source.findall("./peripherals/peripheral/registers/register")
+    expected = {}
+    for node in nodes:
+        group = node.findtext("alternateGroup")
+        field = node.find("./fields/field")
+        expected[group] = (int(field.findtext("bitOffset")), int(field.findtext("bitWidth")))
+    assert set(expected) == {"DATA_MODE", "CONTROL_MODE"}
+    report = cli("inspect", fixture)
+    assert len(report["registers"]) == 2
+    views = cli("at", fixture, "0x40000000")["registers"]
+    assert views == report["registers"]
+    assert not cli("check", fixture)["findings"]
+    assert {reg["alternateGroup"] for reg in views} == set(expected)
+    for reg in views:
+        assert (reg["path"], reg["address"]) == ("UART.DATA", "0x40000000")
+        group = reg["alternateGroup"]
+        assert cli("lookup", fixture, "UART.DATA", "--group", group) == reg
+        decoded = cli("decode", fixture, "UART.DATA", "0xa05", "--group", group)
+        offset, width = expected[group]
+        assert decoded["alternateGroup"] == group
+        assert decoded["fields"] == [{"name": "VALUE", "value": hex((0xa05 >> offset) & ((1 << width) - 1))}]
+    for command, arguments in [("lookup", ()), ("decode", ("0",))]:
+        cli(command, fixture, "UART.DATA", *arguments, code=1, diagnostic="ambiguous register")
+        cli(command, fixture, "UART.DATA", *arguments, "--group", "MISSING", code=1, diagnostic="was not found")
+        cli(command, fixture, "UART.DATA", *arguments, "--group", "", code=1, diagnostic="was not found")
+    with TemporaryDirectory(prefix="moonsvd-views-") as work:
+        path = Path(work, "changed.svd")
+        root = ElementTree.parse(fixture).getroot()
+        registers = root.find("./peripherals/peripheral/registers")
+        registers[:] = list(reversed(registers))
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        assert not cli("diff", fixture, path)["changes"]
+        registers[0].find("./fields/field/bitWidth").text = "3"
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        changes = cli("diff", fixture, path, code=1)["changes"]
+        assert len(changes) == 1
+        assert changes[0]["after"]["alternateGroup"] == "CONTROL_MODE"
+        assert changes[0]["properties"] == ["fields"]
+        assert changes[0]["fieldChanges"][0]["properties"] == ["bitWidth"]
+        registers.remove(registers[0])
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        changes = cli("diff", fixture, path, code=1)["changes"]
+        assert len(changes) == 1 and changes[0]["properties"] == ["removed"]
+        assert changes[0]["before"]["alternateGroup"] == "CONTROL_MODE"
+        # Empty CLI group denotes the default, ungrouped view.
+        root = ElementTree.parse(fixture).getroot()
+        register = root.find("./peripherals/peripheral/registers/register")
+        register.remove(register.find("alternateGroup"))
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        assert cli("lookup", path, "UART.DATA", "--group", "")["alternateGroup"] is None
+        assert cli("decode", path, "UART.DATA", "0xa05", "--group", "")["fields"][0]["value"] == "0x5"
+        assert not cli("check", path)["findings"]
+    print("Same-name alternate views: address, selection, decode, diff and independent XML checks passed")
 
 
 def verify_access_behavior():
@@ -492,6 +551,7 @@ def main():
     verify_address_lookup()
     verify_value_decoding()
     verify_access_behavior()
+    verify_alternate_views()
     verify_register_aliases()
     if options.official:
         if options.reference_dir:

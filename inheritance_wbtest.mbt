@@ -106,3 +106,20 @@ test "inherited child tables are shared and overrides consume the merge budget" 
     _ => fail("expected a merged child table to use the budget")
   }
 }
+
+///|
+test "ambiguous view resolution has a cumulative work limit" {
+  let input = "<device><name>D</name><peripherals><peripheral><name>P</name><registers>" +
+    "<register><name>R</name><alternateGroup>A</alternateGroup></register>" +
+    "<register><name>R</name><alternateGroup>B</alternateGroup></register>" +
+    "</registers></peripheral></peripherals></device>"
+  let resolver = Resolver::new(read_schema(input))
+  let parent = resolver.resolve("P")
+  resolver.remaining_lookup_slots = 1
+  try resolver.child_lookup(parent.children, "R") catch {
+    Invalid(_, _, detail) =>
+      assert_eq(detail, "SVD alternate-view lookup limit exceeded")
+  } noraise {
+    _ => fail("expected view lookup work limit")
+  }
+}

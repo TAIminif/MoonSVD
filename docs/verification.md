@@ -11,11 +11,17 @@ moon build --target js --release
 python scripts/verify_cli.py --official
 ```
 
+## 同名同址替代寄存器
+
+`alternate_views_test.mbt` 与继承白盒测试新增 19 项回归，覆盖不同分组、默认无分组视图、不同位宽、同名位域、嵌套数组、派生外设覆盖、分组继承、引用歧义、查询索引、逐视图比较、重复身份及私有键隔离。`scripts/verify_cli.py` 使用 Python ElementTree 独立读取原创样例的分组和位域，核对按地址查询、显式分组选择、解码、重排、单视图修改和删除。
+
+`fixtures/alternate-views.svd` 已使用官方 XSD 及 lxml 6.1.1 完成独立合规校验。规范版本、哈希及复现命令见[同名视图兼容说明](alternate-views.md)。这项验证确认该样例合法，不代表 MoonSVD 实现完整 XSD 校验。
+
 ## 异常输入
 
 - 回归测试覆盖 DTD 在进入 XML 解析前被拒绝、注释与 CDATA 中的同名文本仍可读取，以及两种声明顺序下 64 层继承成功、65 层失败。
 - XML 声明位置在解析事件之前校验，覆盖有无 BOM、重复声明之间的 CRLF、声明前的空白、注释和处理指令，并核对错误行列号。合法的 BOM 和单次声明、`xml-stylesheet` / `xml-model` 指令及 CDATA、注释内的同名文本保持可读；CLI 使用 Python ElementTree 独立确认重复声明非法并检查退出码 2。依据 [XML 1.0 文档序言规则](https://www.w3.org/TR/xml/#sec-prolog-dtd)。
-- 文件输入限 16 MiB。库输入限 8,388,608 个 UTF-16 代码单元、250,000 个 XML 元素及 250,000 个展开实例。单个局部名称限 256 个 UTF-16 代码单元，限定路径限 4,096 个，数值文本限 128 个。声明索引和展开阶段各有 8,388,608 个 UTF-16 代码单元的累计名称预算，展开阶段同时计算寄存器别名。继承合并累计最多处理 1,000,000 个子项，直接继承会复用已有子项列表。
+- 文件输入限 16 MiB。库输入限 8,388,608 个 UTF-16 代码单元、250,000 个 XML 元素及 250,000 个展开实例。单个局部名称限 256 个 UTF-16 代码单元，限定路径限 4,096 个，数值文本限 128 个。声明索引和展开阶段各有 8,388,608 个 UTF-16 代码单元的累计名称预算，展开阶段同时计算寄存器别名及各位域视图键中的分组。继承合并及多候选引用消歧各累计最多处理 1,000,000 个子项，直接继承会复用已有子项列表。
 - 外设、寄存器组和寄存器的展开层级最多 32 层。语义校验同时跟踪最多 128 个重叠寄存器，超过时报告 `overlap-density`，CLI `check` 返回 1。
 - CLI 回归测试检查损坏的 XML、非法 UTF-8、超限文件、目录、控制字符诊断和 Linux 命名管道。
 - `at` 命令回归覆盖十进制与整数前缀、下划线、128 字符边界、非法数字和溢出。以两个相邻的 UInt64 最大地址核对数组实例，确认不会因 JavaScript 数字转换而合并地址，并返回同地址的全部别名。六份厂商样本按 Python 独立计算的地址核对查询结果。
@@ -44,6 +50,6 @@ python scripts/verify_cli.py --official
 
 ## 发布与安装验证
 
-版本 `guoqi/moonsvd@0.5.0` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.5.0)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.5.0`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证解析、路径查询、地址查询、位域解码、校验和自比较，示例输出 `TIMER.CTRL @ 40000004, EN=1`。
+版本 `guoqi/moonsvd@0.6.0` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.0)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.0`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证解析、路径查询、地址查询、位域解码、校验和自比较，示例输出 `TIMER.CTRL @ 40000004, EN=1`。
 
-安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.5.0 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.5.0) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。
+安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.0 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.0) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。

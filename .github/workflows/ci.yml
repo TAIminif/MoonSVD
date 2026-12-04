@@ -46,6 +46,7 @@ jobs:
           moon build --target js --release
           moon run examples/inspect
           moon run examples/decode
+          moon run examples/views
       - name: Verify CLI and reference files
         run: python scripts/verify_cli.py --official
       - name: Package sources

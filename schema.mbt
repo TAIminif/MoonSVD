@@ -79,10 +79,16 @@ fn add_declarations(
     for child in container.children {
       if child.name == first_tag || child.name == second_tag {
         let name = child.identifier()
-        let path = if scope == "" { name } else { "\{scope}.\{name}" }
-        names.reserve(path, child)
+        let mut path = if scope == "" { name } else { "\{scope}.\{name}" }
+        names.reserve(logical_path(path), child)
         if declarations.contains(path) {
-          raise child.invalid("duplicate definition '\{path}'")
+          if child.name != "register" ||
+            declarations.get(path).unwrap().node.name != "register" {
+            raise child.invalid("duplicate definition '\{logical_path(path)}'")
+          }
+          // XML forbids NUL. This private key cannot collide with an SVD name;
+          // the public path and the name used by derivedFrom stay unchanged.
+          path = "\{path}\u0000\{paths.length()}"
         }
         let children = add_declarations(child, path, declarations, names)
         declarations[path] = { path, scope, name, node: child, children, }
@@ -97,6 +103,22 @@ fn add_declarations(
     }
   }
   paths
+}
+
+///|
+fn logical_path(key : String) -> String {
+  key
+  .split(".")
+  .map(part => part.split("\u0000").next().unwrap().to_owned())
+  .join(".")
+}
+
+///|
+fn view_identity(path : String, group : String?) -> String {
+  match group {
+    None => path
+    Some(group) => "\{path}\u0000\{group}"
+  }
 }
 
 ///|

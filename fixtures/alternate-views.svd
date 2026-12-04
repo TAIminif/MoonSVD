@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3">
+  <name>AlternateViews</name>
+  <version>1.0</version>
+  <description>Original fixture: one address, two same-name alternate groups.</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <access>read-write</access>
+  <peripherals>
+    <peripheral>
+      <name>UART</name>
+      <description>Register views selected by the device operating mode.</description>
+      <baseAddress>0x40000000</baseAddress>
+      <registers>
+        <register>
+          <name>DATA</name>
+          <description>Data view.</description>
+          <alternateGroup>DATA_MODE</alternateGroup>
+          <addressOffset>0</addressOffset>
+          <fields>
+            <field><name>VALUE</name><description>Data bits.</description><bitOffset>0</bitOffset><bitWidth>8</bitWidth></field>
+          </fields>
+        </register>
+        <register>
+          <name>DATA</name>
+          <description>Control view at the same address.</description>
+          <alternateGroup>CONTROL_MODE</alternateGroup>
+          <addressOffset>0</addressOffset>
+          <fields>
+            <field><name>VALUE</name><description>Control bits.</description><bitOffset>8</bitOffset><bitWidth>4</bitWidth></field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

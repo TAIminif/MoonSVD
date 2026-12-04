@@ -18,10 +18,17 @@ pub struct FieldChange {
 }
 
 ///|
-fn register_index(registers : Array[Register]) -> Map[String, Register] {
+fn register_index(
+  registers : Array[Register],
+  multiple : Map[String, Bool],
+) -> Map[String, Register] {
   let indexed = Map([])
   for reg in registers {
-    indexed[reg.path] = reg
+    indexed[if multiple.contains(reg.path) {
+      view_identity(reg.path, reg.alternate_group)
+    } else {
+      reg.path
+    }] = reg
   }
   indexed
 }
@@ -132,11 +139,21 @@ fn changed_properties(before : Register, after : Register) -> Array[String] {
 }
 
 ///|
-/// Compare two resolved maps by fully qualified register path.
+/// Compare maps by path, matching alternate groups when either map has multiple views.
 /// Authoring order and source locations do not affect the result.
 pub fn Device::diff(before : Device, after : Device) -> Array[Change] {
-  let left = register_index(before.registers)
-  let right = register_index(after.registers)
+  let multiple : Map[String, Bool] = Map([])
+  for registers in [before.registers, after.registers] {
+    let seen : Map[String, Bool] = Map([])
+    for reg in registers {
+      if seen.contains(reg.path) {
+        multiple[reg.path] = true
+      }
+      seen[reg.path] = true
+    }
+  }
+  let left = register_index(before.registers, multiple)
+  let right = register_index(after.registers, multiple)
   let changes = []
   for path, reg in left {
     let counterpart = right.get(path)
@@ -153,7 +170,7 @@ pub fn Device::diff(before : Device, after : Device) -> Array[Change] {
     }
     if !properties.is_empty() {
       changes.push({
-        path,
+        path: reg.path,
         before: Some(reg),
         after: counterpart,
         properties,
@@ -164,7 +181,7 @@ pub fn Device::diff(before : Device, after : Device) -> Array[Change] {
   for path, reg in right {
     if !left.contains(path) {
       changes.push({
-        path,
+        path: reg.path,
         before: None,
         after: Some(reg),
         properties: ["added"],
@@ -172,6 +189,18 @@ pub fn Device::diff(before : Device, after : Device) -> Array[Change] {
       })
     }
   }
-  changes.sort_by((a, b) => a.path.lexical_compare(b.path))
+  changes.sort_by((a, b) => {
+    let a_group = (match a.after {
+        Some(reg) => reg
+        None => a.before.unwrap()
+      }).alternate_group
+    let b_group = (match b.after {
+        Some(reg) => reg
+        None => b.before.unwrap()
+      }).alternate_group
+    view_identity(a.path, a_group).lexical_compare(
+      view_identity(b.path, b_group),
+    )
+  })
   changes
 }

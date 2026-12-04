@@ -1,7 +1,8 @@
 ///|
 priv struct ResolvedChildren {
   paths : Array[String]
-  mut by_name : Map[String, String]?
+  mut by_name : Map[String, Array[String]]?
+  mut effective : Array[String]?
 }
 
 ///|
@@ -21,6 +22,7 @@ priv struct Resolver {
   active : Map[String, Bool]
   cached : Map[String, Resolved]
   mut remaining_child_slots : Int32
+  mut remaining_lookup_slots : Int32
 }
 
 ///|
@@ -30,6 +32,7 @@ fn Resolver::new(schema : Schema) -> Resolver {
     active: Map([]),
     cached: Map([]),
     remaining_child_slots: 1_000_000,
+    remaining_lookup_slots: 1_000_000,
   }
 }
 
@@ -46,7 +49,7 @@ fn Resolver::reference(
   depth : Int32,
 ) -> String raise SvdError {
   if reference == "" {
-    raise item.node.invalid("empty derivedFrom in '\{item.path}'")
+    raise item.node.invalid("empty derivedFrom in '\{logical_path(item.path)}'")
   }
   if reference.length() > qualified_name_limit {
     raise item.node.invalid(
@@ -54,20 +57,18 @@ fn Resolver::reference(
     )
   }
   let target = if item.scope != "" && !reference.contains(".") {
-    "\{item.scope}.\{reference}"
+    let parent = self.resolve(item.scope, depth~)
+    self.child_lookup(parent.children, reference, context=Some(item), depth~)
   } else {
-    reference
+    self.effective_path(reference, depth, context=Some(item))
   }
-  if target.length() > qualified_name_limit {
-    raise item.node.invalid("derivedFrom path exceeds 4096 UTF-16 code units")
-  }
-  match self.effective_path(target, depth) {
+  match target {
     Some(path) if self.definition(path).node.name == item.node.name => path
     Some(_) =>
-      raise item.node.invalid("incorrect kind for derivedFrom '\{target}'")
+      raise item.node.invalid("incorrect kind for derivedFrom '\{reference}'")
     None =>
       raise item.node.invalid(
-        "unknown derivedFrom '\{target}' in '\{item.path}'",
+        "unknown or ambiguous derivedFrom '\{reference}' in '\{logical_path(item.path)}'",
       )
   }
 }
@@ -77,19 +78,66 @@ fn Resolver::child_lookup(
   self : Resolver,
   children : ResolvedChildren,
   name : String,
-) -> String? {
+  context~ : Declaration? = None,
+  depth~ : Int32 = 0,
+) -> String? raise SvdError {
   let index = match children.by_name {
     Some(index) => index
     None => {
-      let index = Map([])
+      let index : Map[String, Array[String]] = Map([])
       for path in children.paths {
-        index[self.definition(path).name] = path
+        let name = self.definition(path).name
+        match index.get(name) {
+          Some(paths) => paths.push(path)
+          None => index[name] = [path]
+        }
       }
       children.by_name = Some(index)
       index
     }
   }
-  index.get(name)
+  let candidates = match index.get(name) {
+    None => return None
+    Some(paths) => paths
+  }
+  if candidates.length() == 1 {
+    return Some(candidates[0])
+  }
+  if candidates.length() > self.remaining_lookup_slots {
+    raise self.definition(candidates[0]).node.invalid(
+      "SVD alternate-view lookup limit exceeded",
+    )
+  }
+  self.remaining_lookup_slots -= candidates.length()
+  // Qualified field references inside a grouped view use that view's scope.
+  if context is Some(item) {
+    for path in candidates {
+      if item.scope == path || item.scope.has_prefix("\{path}.") {
+        return Some(path)
+      }
+    }
+  }
+  let paths = candidates.filter(path => {
+    match context {
+      Some(item) => path != item.path
+      None => true
+    }
+  })
+  let effective = self.distinct_children(paths, depth)
+  if effective.length() == 1 {
+    return Some(effective[0])
+  }
+  // An explicit group can disambiguate a qualified reference to another owner.
+  if context is Some(item) &&
+    item.node.property("alternateGroup") is Some(group) {
+    let matching = effective.filter(path => {
+      self.cached.get(path).unwrap().text("alternateGroup") == Some(group)
+    })
+    if matching.length() == 1 {
+      return Some(matching[0])
+    }
+  }
+  None
 }
 
 ///|
@@ -97,23 +145,76 @@ fn Resolver::effective_path(
   self : Resolver,
   target : String,
   depth : Int32,
+  context~ : Declaration? = None,
 ) -> String? raise SvdError {
-  if self.schema.declarations.contains(target) {
-    return Some(target)
-  }
   let parts = target.split(".").to_array()
   let mut path = parts[0].to_owned()
-  if !self.schema.declarations.contains(path) {
+  if !self.schema.roots.contains(path) {
     return None
   }
   for i in 1..<parts.length() {
     let parent = self.resolve(path, depth~)
-    match self.child_lookup(parent.children, parts[i].to_owned()) {
+    match
+      self.child_lookup(parent.children, parts[i].to_owned(), context~, depth~) {
       Some(child) => path = child
       None => return None
     }
   }
   Some(path)
+}
+
+///|
+fn Resolver::distinct_children(
+  self : Resolver,
+  paths : Array[String],
+  depth : Int32,
+) -> Array[String] raise SvdError {
+  let result = []
+  let positions : Map[(String, String?), Int32] = Map([])
+  for path in paths {
+    let declaration = self.definition(path)
+    let group = if declaration.node.name == "register" {
+      self.resolve(path, depth~).text("alternateGroup")
+    } else {
+      None
+    }
+    if group == Some("") {
+      raise declaration.node.invalid("alternateGroup must not be empty")
+    }
+    let key = (declaration.name, group)
+    match positions.get(key) {
+      None => {
+        positions[key] = result.length()
+        result.push(path)
+      }
+      Some(position) => {
+        let previous = self.definition(result[position])
+        if previous.scope == declaration.scope {
+          raise declaration.node.invalid(
+            "duplicate definition '\{logical_path(path)}' in alternateGroup '\{group.unwrap_or("")}'",
+          )
+        }
+        // A derived owner overrides only the matching (name, group) view.
+        result[position] = path
+      }
+    }
+  }
+  result
+}
+
+///|
+fn Resolver::children(
+  self : Resolver,
+  children : ResolvedChildren,
+) -> Array[String] raise SvdError {
+  match children.effective {
+    Some(paths) => paths
+    None => {
+      let paths = self.distinct_children(children.paths, 0)
+      children.effective = Some(paths)
+      paths
+    }
+  }
 }
 
 ///|
@@ -189,7 +290,7 @@ fn Resolver::merge_children(
     return base
   }
   if base.paths.is_empty() {
-    return { paths: declaration.children, by_name: None, }
+    return { paths: declaration.children, by_name: None, effective: None, }
   }
   let slots = base.paths.length() + declaration.children.length()
   if slots > self.remaining_child_slots {
@@ -197,18 +298,10 @@ fn Resolver::merge_children(
   }
   self.remaining_child_slots -= slots
   let children = base.paths.copy()
-  let positions = Map([])
-  for i, path in children {
-    positions[self.definition(path).name] = i
-  }
   for child in declaration.children {
-    let name = self.definition(child).name
-    match positions.get(name) {
-      Some(index) => children[index] = child
-      None => children.push(child)
-    }
+    children.push(child)
   }
-  { paths: children, by_name: None, }
+  { paths: children, by_name: None, effective: None, }
 }
 
 ///|
@@ -226,7 +319,7 @@ fn Resolver::resolve(
     raise node.invalid("inheritance depth limit exceeded")
   }
   if self.active.contains(path) {
-    raise node.invalid("derivedFrom cycle at '\{path}'")
+    raise node.invalid("derivedFrom cycle at '\{logical_path(path)}'")
   }
   self.active[path] = true
   let own_values = declaration_values(node)
@@ -235,7 +328,11 @@ fn Resolver::resolve(
       {
         declaration,
         values: own_values,
-        children: { paths: declaration.children, by_name: None, },
+        children: {
+          paths: declaration.children,
+          by_name: None,
+          effective: None,
+        },
         inheritance_length: 1,
       }
     Some(reference) => {

@@ -168,34 +168,35 @@ fn alias_representative(parents : Map[String, String], path : String) -> String 
 ///|
 fn resolve_aliases(
   registers : Array[Register],
-  by_path : Map[String, Register],
+  by_path : Map[String, Array[Register]],
 ) -> Map[String, String?] {
   let roots : Map[String, String?] = Map([])
   let active : Map[String, Bool] = Map([])
   for reg in registers {
-    if roots.contains(reg.path) {
+    if roots.contains(view_identity(reg.path, reg.alternate_group)) {
       continue
     }
     let chain : Array[String] = []
     let mut current = reg
     let mut root : String? = None
     for ;; {
-      if roots.get(current.path) is Some(cached) {
+      if roots.get(view_identity(current.path, current.alternate_group))
+        is Some(cached) {
         root = cached
         break
       }
-      if active.contains(current.path) {
+      if active.contains(view_identity(current.path, current.alternate_group)) {
         break
       }
-      active[current.path] = true
-      chain.push(current.path)
+      active[view_identity(current.path, current.alternate_group)] = true
+      chain.push(view_identity(current.path, current.alternate_group))
       match current.alternate_register {
         None => {
-          root = Some(current.path)
+          root = Some(view_identity(current.path, current.alternate_group))
           break
         }
         Some(target) =>
-          match by_path.get(alias_path(current, target)) {
+          match alias_target(current, alias_path(current, target), by_path) {
             Some(peer) if peer.address == current.address &&
               register_width(peer) == register_width(current) => current = peer
             _ => break
@@ -212,7 +213,7 @@ fn resolve_aliases(
   let parents : Map[String, String] = Map([])
   for reg in registers {
     if reg.alternate_group is Some(group) && group != "" {
-      match roots.get(reg.path) {
+      match roots.get(view_identity(reg.path, reg.alternate_group)) {
         Some(Some(root)) => {
           let key = (reg.parent, group, reg.address, register_width(reg))
           match groups.get(key) {
@@ -230,9 +231,29 @@ fn resolve_aliases(
       }
     }
   }
+  let families : Map[(String, UInt64, UInt64), String] = Map([])
   for reg in registers {
-    if roots.get(reg.path) is Some(Some(root)) {
-      roots[reg.path] = Some(alias_representative(parents, root))
+    if roots.get(view_identity(reg.path, reg.alternate_group))
+      is Some(Some(root)) {
+      let key = (reg.path, reg.address, register_width(reg))
+      match families.get(key) {
+        None => families[key] = root
+        Some(previous) => {
+          let previous_root = alias_representative(parents, previous)
+          let current_root = alias_representative(parents, root)
+          if previous_root != current_root {
+            parents[current_root] = previous_root
+          }
+        }
+      }
+    }
+  }
+  for reg in registers {
+    if roots.get(view_identity(reg.path, reg.alternate_group))
+      is Some(Some(root)) {
+      roots[view_identity(reg.path, reg.alternate_group)] = Some(
+        alias_representative(parents, root),
+      )
     }
   }
   roots
@@ -246,9 +267,15 @@ fn is_register_alias(
 ) -> Bool {
   let (a_read, a_write) = access_modes(a.access)
   let (b_read, b_write) = access_modes(b.access)
-  let same_target = match roots.get(a.path) {
-    Some(Some(root)) => roots.get(b.path) == Some(Some(root))
+  let same_target = match roots.get(view_identity(a.path, a.alternate_group)) {
+    Some(Some(root)) =>
+      roots.get(view_identity(b.path, b.alternate_group)) == Some(Some(root))
     _ => false
+  }
+  if a.path == b.path &&
+    a.address == b.address &&
+    a.alternate_group != b.alternate_group {
+    return true
   }
   a.address == b.address &&
   register_width(a) == register_width(b) &&
@@ -269,11 +296,14 @@ fn is_register_alias(
 /// Distinct peripherals are checked independently because vendor SVDs can expose alternate views.
 pub fn Device::lint(self : Device) -> Array[Diagnostic] {
   let output = []
-  let by_path = Map([])
+  let by_path : Map[String, Array[Register]] = Map([])
   let by_peripheral : Map[String, Array[Register]] = Map([])
   for reg in self.registers {
     bit_checks(reg, output)
-    by_path[reg.path] = reg
+    match by_path.get(reg.path) {
+      Some(views) => views.push(reg)
+      None => by_path[reg.path] = [reg]
+    }
     let peripheral = reg.path.split(".").next().unwrap().to_owned()
     match by_peripheral.get(peripheral) {
       Some(group) => group.push(reg)
@@ -284,7 +314,7 @@ pub fn Device::lint(self : Device) -> Array[Diagnostic] {
   for reg in self.registers {
     if reg.alternate_register is Some(target) {
       let path = alias_path(reg, target)
-      match roots.get(reg.path) {
+      match roots.get(view_identity(reg.path, reg.alternate_group)) {
         Some(Some(_)) => ()
         _ =>
           output.push(
@@ -357,4 +387,34 @@ pub fn Device::lint(self : Device) -> Array[Diagnostic] {
     }
   })
   output
+}
+
+///|
+fn alias_target(
+  reg : Register,
+  path : String,
+  by_path : Map[String, Array[Register]],
+) -> Register? {
+  let candidates = match by_path.get(path) {
+    None => return None
+    Some(views) => views
+  }
+  if candidates.length() == 1 {
+    return Some(candidates[0])
+  }
+  let peers = candidates.filter(peer => {
+    view_identity(peer.path, peer.alternate_group) !=
+    view_identity(reg.path, reg.alternate_group)
+  })
+  if peers.length() == 1 {
+    return Some(peers[0])
+  }
+  let matching = peers.filter(peer => {
+    peer.alternate_group == reg.alternate_group
+  })
+  if matching.length() == 1 {
+    Some(matching[0])
+  } else {
+    None
+  }
 }

@@ -1,8 +1,30 @@
 ///|
-/// Find one concrete register by its fully qualified dotted name.
+/// Find the first view by its fully qualified dotted name.
+/// Use find_all or find_view when a name has multiple alternate groups.
 pub fn Device::find(self : Device, path : String) -> Register? {
   for reg in self.registers {
     if reg.path == path {
+      return Some(reg)
+    }
+  }
+  None
+}
+
+///|
+/// Return all views sharing a fully qualified register name in source order.
+pub fn Device::find_all(self : Device, path : String) -> Array[Register] {
+  self.registers.filter(reg => reg.path == path)
+}
+
+///|
+/// Select a named alternate group; None selects the ungrouped default view.
+pub fn Device::find_view(
+  self : Device,
+  path : String,
+  group : String?,
+) -> Register? {
+  for reg in self.registers {
+    if reg.path == path && reg.alternate_group == group {
       return Some(reg)
     }
   }
