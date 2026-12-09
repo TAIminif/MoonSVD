@@ -38,6 +38,7 @@ pub struct Device {
   schema_version : String?
   peripherals : Array[String]
   registers : Array[Register]
+  // private fields
 }
 pub fn Device::at(Self, UInt64) -> Array[Register]
 pub fn Device::diff(Self, Self) -> Array[Change]

@@ -292,7 +292,43 @@ fn is_register_alias(
 }
 
 ///|
-/// Inspect field bounds, reset values, alternate-register links and address collisions.
+fn check_alternate_group_addresses(
+  by_path : Map[String, Array[Register]],
+  output : Array[Diagnostic],
+) -> Unit {
+  for _, views in by_path {
+    if views.length() < 2 {
+      continue
+    }
+    // Prefer the ungrouped view as the reference when one is present.
+    let mut reference = views[0]
+    for view in views {
+      if view.alternate_group is None {
+        reference = view
+        break
+      }
+    }
+    for view in views {
+      if view.alternate_group != reference.alternate_group &&
+        view.address != reference.address {
+        let group = view.alternate_group.unwrap_or("<default>")
+        let address = view.address.to_string(radix=16)
+        let expected = reference.address.to_string(radix=16)
+        output.push(
+          finding(
+            "alternate-group-address",
+            view.path,
+            view.line,
+            "alternateGroup '\{group}' starts at 0x\{address}; expected the shared address 0x\{expected}",
+          ),
+        )
+      }
+    }
+  }
+}
+
+///|
+/// Inspect field bounds, reset values, alternate views and address collisions.
 /// Distinct peripherals are checked independently because vendor SVDs can expose alternate views.
 pub fn Device::lint(self : Device) -> Array[Diagnostic] {
   let output = []
@@ -310,7 +346,9 @@ pub fn Device::lint(self : Device) -> Array[Diagnostic] {
       None => by_peripheral[peripheral] = [reg]
     }
   }
+  check_alternate_group_addresses(by_path, output)
   let roots = resolve_aliases(self.registers, by_path)
+  let cluster_roots = resolve_cluster_aliases(self.clusters, output)
   for reg in self.registers {
     if reg.alternate_register is Some(target) {
       let path = alias_path(reg, target)
@@ -353,7 +391,13 @@ pub fn Device::lint(self : Device) -> Array[Diagnostic] {
       let end = reg.address + extent
       active = active.filter(item => item.0 >= reg.address)
       for (_, previous) in active {
-        if !is_register_alias(previous, reg, roots) {
+        if !is_register_alias(previous, reg, roots) &&
+          !shares_cluster_view(
+            previous.parent,
+            reg.parent,
+            self.clusters,
+            cluster_roots,
+          ) {
           output.push(
             finding(
               "register-overlap",

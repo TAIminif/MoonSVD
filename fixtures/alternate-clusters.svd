@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3">
+  <name>AlternateClusters</name>
+  <version>1.0</version>
+  <description>One register block with word and halfword views.</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <access>read-write</access>
+  <resetValue>0</resetValue>
+  <resetMask>0xffff</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>UART</name>
+      <description>Two layouts for the same block in different modes.</description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock><offset>0</offset><size>4</size><usage>registers</usage></addressBlock>
+      <registers>
+        <cluster>
+          <name>WIDE</name>
+          <description>Word access.</description>
+          <addressOffset>0</addressOffset>
+          <register>
+            <name>DATA</name>
+            <addressOffset>0</addressOffset>
+          </register>
+        </cluster>
+        <cluster>
+          <name>SPLIT</name>
+          <description>Two halfwords for the same block.</description>
+          <alternateCluster>WIDE</alternateCluster>
+          <addressOffset>0</addressOffset>
+          <size>16</size>
+          <register><name>LOW</name><addressOffset>0</addressOffset></register>
+          <register><name>HIGH</name><addressOffset>2</addressOffset></register>
+        </cluster>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

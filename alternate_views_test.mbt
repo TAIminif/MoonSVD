@@ -365,3 +365,19 @@ test "a derived owner cannot reuse a cluster name for a grouped register" {
     _ => fail("mixed declaration kinds were accepted")
   }
 }
+
+///|
+test "same-name alternate views at another address remain queryable and get a diagnostic" {
+  let shifted = view_register("SHIFTED").replace_all(
+    old="<addressOffset>0</addressOffset>",
+    new="<addressOffset>4</addressOffset>",
+  )
+  let device = @moonsvd.parse(view_device(view_register("BASE") + shifted))
+  assert_eq(device.at(0x40000000UL)[0].alternate_group, Some("BASE"))
+  assert_eq(device.at(0x40000004UL)[0].alternate_group, Some("SHIFTED"))
+  let diagnostics = device.lint()
+  assert_eq(diagnostics.length(), 1)
+  assert_eq(diagnostics[0].code, "alternate-group-address")
+  assert_eq(diagnostics[0].path, "P.R")
+  assert_true(diagnostics[0].message.contains("0x40000004"))
+}

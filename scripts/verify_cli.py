@@ -368,7 +368,44 @@ def verify_alternate_views():
         assert cli("lookup", path, "UART.DATA", "--group", "")["alternateGroup"] is None
         assert cli("decode", path, "UART.DATA", "0xa05", "--group", "")["fields"][0]["value"] == "0x5"
         assert not cli("check", path)["findings"]
+        root = ElementTree.parse(fixture).getroot()
+        shifted = root.findall("./peripherals/peripheral/registers/register")[1]
+        shifted.find("addressOffset").text = "4"
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        findings = cli("check", path, code=1)["findings"]
+        assert [(item["code"], item["path"]) for item in findings] == [
+            ("alternate-group-address", "UART.DATA")
+        ]
+        assert "0x40000004" in findings[0]["message"]
+        for address, group in [("0x40000000", "DATA_MODE"), ("0x40000004", "CONTROL_MODE")]:
+            views = cli("at", path, address)["registers"]
+            assert [reg["alternateGroup"] for reg in views] == [group]
     print("Same-name alternate views: address, selection, decode, diff and independent XML checks passed")
+
+
+def verify_alternate_clusters():
+    fixture = FIXTURES / "alternate-clusters.svd"
+    report = cli("check", fixture)
+    assert report["registers"] == 3 and not report["findings"]
+    views = cli("at", fixture, "0x40000000")["registers"]
+    assert [(reg["path"], reg["size"]) for reg in views] == [
+        ("UART.WIDE.DATA", 32), ("UART.SPLIT.LOW", 16)
+    ]
+    assert [reg["path"] for reg in cli("at", fixture, "0x40000002")["registers"]] == [
+        "UART.SPLIT.HIGH"
+    ]
+    root = ElementTree.parse(fixture).getroot()
+    modified = root.findall("./peripherals/peripheral/registers/cluster")[1]
+    with TemporaryDirectory(prefix="moonsvd-clusters-") as work:
+        path = Path(work, "changed.svd")
+        modified.find("alternateCluster").text = "UNKNOWN"
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        findings = cli("check", path, code=1)["findings"]
+        assert {item["code"] for item in findings} == {"alternate-cluster", "register-overlap"}
+        modified.remove(modified.find("alternateCluster"))
+        path.write_text(ElementTree.tostring(root, encoding="unicode"), encoding="utf-8")
+        findings = cli("check", path, code=1)["findings"]
+        assert findings and all(item["code"] == "register-overlap" for item in findings)
 
 
 def verify_access_behavior():
@@ -552,6 +589,7 @@ def main():
     verify_value_decoding()
     verify_access_behavior()
     verify_alternate_views()
+    verify_alternate_clusters()
     verify_register_aliases()
     if options.official:
         if options.reference_dir:

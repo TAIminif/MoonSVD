@@ -49,12 +49,14 @@ moon run examples/views
 
 [兼容说明与复现证据](docs/alternate-views.md)包含官方规范依据、继承与比较规则及样例的独立 XSD 校验记录。
 
+对于使用 `alternateCluster` 描述同一地址块的寄存器组，`check` 会识别明确声明的替代关系。试运行 `node bin/moonsvd.mjs check fixtures/alternate-clusters.svd`，该样例的 32 位视图和两段 16 位视图都可以查询，且没有重叠诊断。无效组引用会报告 `alternate-cluster`，同名分组寄存器的起始地址不一致时会报告 `alternate-group-address`，两者均保留按地址查询能力。
+
 ## MoonBit API
 
 安装 [guoqi/moonsvd](https://mooncakes.io/docs/guoqi/moonsvd) 作为项目依赖：
 
 ```sh
-moon add guoqi/moonsvd@0.6.0
+moon add guoqi/moonsvd@0.6.1
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -129,7 +131,7 @@ python scripts/verify_cli.py --official
 
 RP2350 样本中的四个 16 位寄存器继承了 32 位复位掩码。`check` 报告四条 `reset-mask-width` 诊断并返回退出码 1，验证脚本逐项核对这些预期结果。
 
-已发布 `guoqi/moonsvd@0.6.0`，并在独立项目中完成安装和运行验证。工程检查与发布证据见[终验自查](docs/acceptance.md)。
+当前版本为 `guoqi/moonsvd@0.6.1`。工程检查与发布证据见[终验自查](docs/acceptance.md)。
 
 版本变化见[更新记录](CHANGELOG.md)。
 

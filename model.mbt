@@ -35,6 +35,17 @@ pub struct Device {
   schema_version : String?
   peripherals : Array[String]
   registers : Array[Register]
+  priv clusters : Map[String, Cluster]
+}
+
+///|
+priv struct Cluster {
+  path : String
+  parent : String
+  address : UInt64
+  alternate : String?
+  depth : Int32
+  line : Int32
 }
 
 ///|
@@ -147,6 +158,7 @@ priv struct Expansion {
   name_budget : NameBudget
   peripherals : Array[String]
   registers : Array[Register]
+  clusters : Map[String, Cluster]
   mut count : Int32
 }
 
@@ -292,6 +304,26 @@ fn Expansion::visit(
     } else {
       if node.name == "peripheral" {
         self.peripherals.push(key)
+      } else {
+        let alternate = item
+          .text("alternateCluster")
+          .map(target => {
+            match instance.index {
+              Some(index) => target.replace_all(old="%s", new=index)
+              None => target
+            }
+          })
+        if alternate is Some(target) {
+          self.name_budget.reserve(target, node)
+        }
+        self.clusters[key] = {
+          path: key,
+          parent,
+          address,
+          alternate,
+          depth,
+          line: node.line,
+        }
       }
       for child in self.resolver.children(item.children) {
         self.visit(child, key, address, defaults, depth + 1)
@@ -326,6 +358,7 @@ pub fn parse(input : String) -> Device raise SvdError {
     name_budget: NameBudget::new(),
     peripherals: [],
     registers: [],
+    clusters: Map([]),
     count: 0,
   }
   for path in schema.roots {
@@ -337,6 +370,7 @@ pub fn parse(input : String) -> Device raise SvdError {
     schema_version: node.attributes.get("schemaVersion"),
     peripherals: expansion.peripherals,
     registers: expansion.registers,
+    clusters: expansion.clusters,
   }
 }
 

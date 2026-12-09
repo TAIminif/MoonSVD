@@ -255,6 +255,7 @@ fn supported_value(tag : String) -> Bool {
     | "bitWidth"
     | "alternateRegister"
     | "alternateGroup"
+    | "alternateCluster"
     | "modifiedWriteValues"
     | "readAction"
     | "writeConstraint" => true

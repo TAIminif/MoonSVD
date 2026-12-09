@@ -2,6 +2,7 @@
 priv struct Instance {
   name : String
   offset : UInt64
+  index : String?
 }
 
 ///|
@@ -88,7 +89,7 @@ fn expand_instances(
           "array name or dimIndex requires <dim> and <dimIncrement>",
         )
       }
-      [{ name, offset: 0UL, }]
+      [{ name, offset: 0UL, index: None, }]
     }
     (Some(count), Some(stride)) => {
       if count == 0UL ||
@@ -110,6 +111,7 @@ fn expand_instances(
         instances.push({
           name: name.replace_all(old="%s", new=label),
           offset: checked_mul(i.to_uint64(), stride, node),
+          index: Some(label),
         })
       }
       instances

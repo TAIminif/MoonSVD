@@ -17,6 +17,8 @@ python scripts/verify_cli.py --official
 
 `fixtures/alternate-views.svd` 已使用官方 XSD 及 lxml 6.1.1 完成独立合规校验。规范版本、哈希及复现命令见[同名视图兼容说明](alternate-views.md)。这项验证确认该样例合法，不代表 MoonSVD 实现完整 XSD 校验。
 
+0.6.1 新增六项测试，覆盖同址替代寄存器组、同名异址诊断、正常冲突、嵌套数组及继承。CLI 核对合法组视图对应的全部地址查询和失效组引用的退出码。
+
 ## 异常输入
 
 - 回归测试覆盖 DTD 在进入 XML 解析前被拒绝、注释与 CDATA 中的同名文本仍可读取，以及两种声明顺序下 64 层继承成功、65 层失败。
@@ -50,6 +52,6 @@ python scripts/verify_cli.py --official
 
 ## 发布与安装验证
 
-版本 `guoqi/moonsvd@0.6.0` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.0)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.0`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证解析、路径查询、地址查询、位域解码、校验和自比较，示例输出 `TIMER.CTRL @ 40000004, EN=1`。
+版本 `guoqi/moonsvd@0.6.1` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.1)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.1`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证合法替代寄存器组、不同地址下的同名视图及其语义诊断。
 
-安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.0 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.0) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。
+安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.1 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.1) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。

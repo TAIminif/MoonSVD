@@ -50,7 +50,7 @@ moon test --target native --deny-warn
 python scripts/verify_cli.py --official
 ```
 
-73 项核心测试中包含本次新增的 20 项回归。CLI 验证使用独立 XML 解析计算两组字段预期值，核对完整视图集合、分组选择、解码、重排和逐视图差异，另保留六份固定哈希厂商样本回归。
+0.6.0 增加 20 项同名视图回归。CLI 验证使用独立 XML 解析计算两组字段预期值，核对完整视图集合、分组选择、解码、重排和逐视图差异，另保留六份固定哈希厂商样本回归。
 
 样例另经官方 XSD 1.3.13 校验。固定来源为 [svd-spec b453593 的 CMSIS-SVD.xsd](https://github.com/Open-CMSIS-Pack/svd-spec/blob/b4535932500f3113d57bd2d9d245c950d3a45073/schema/CMSIS-SVD.xsd)，SHA-256 为 `67f2c16a756d5d3b75a9579d75052655c46a10486261837db51b7f0b1276a723`。样例 SHA-256 为 `819dbdd9e492af6db9605928d5af6f43782677c1ea0e3a1297d99c1f31f99c76`（LF 文本字节）。可在安装 `lxml==6.1.1` 后，下载上述固定版本的 XSD，在仓库根目录执行：
 
@@ -67,3 +67,16 @@ etree.XMLSchema(etree.fromstring(schema)).assertValid(
 ```
 
 XSD 校验用于独立确认回归样例合法；MoonSVD 的实现范围仍以 README 为准。
+
+## 替代寄存器组与地址诊断
+
+0.6.1 识别同一父级下起始地址相同的 `alternateCluster` 关系。只有不同替代组分支之间的重叠会被视为有意共享。未找到目标、目标地址不同或引用成环时，`check` 返回 1 并报告 `alternate-cluster`。替代组内及与无关寄存器之间的重叠仍会报告。
+
+```sh
+node bin/moonsvd.mjs check fixtures/alternate-clusters.svd
+node bin/moonsvd.mjs at fixtures/alternate-clusters.svd 0x40000000
+```
+
+[样例](../fixtures/alternate-clusters.svd)包含一个 32 位视图和两个相邻的 16 位寄存器。用同一份官方 XSD 校验通过，0.6.0 的 `check` 报两处重叠，0.6.1 报零诊断。按确切起始地址 `0x40000000` 查询得到 `UART.WIDE.DATA` 和 `UART.SPLIT.LOW`，在 `0x40000002` 得到 `UART.SPLIT.HIGH`。
+
+如果同一个完整路径的替代视图分布在不同地址，`check` 报告 `alternate-group-address` 并返回 1。诊断优先以无分组视图作为参考，否则用声明列表的第一项。解析、按地址查询和按分组选择仍使用各视图的实际地址。六项新增核心测试和 CLI 回归覆盖上述结果，包括数组、嵌套、继承与无效引用。
