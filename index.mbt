@@ -1,9 +1,9 @@
 ///|
 /// A reusable path and exact-address index over a device's register collection.
 /// The lookup tables are fixed at construction; register records are shared.
-pub struct RegisterIndex {
-  priv by_path : Map[String, Array[Register]]
-  priv by_address : Map[UInt64, Array[Register]]
+struct RegisterIndex {
+  by_path : Map[String, Array[Register]]
+  by_address : Map[UInt64, Array[Register]]
 }
 
 ///|

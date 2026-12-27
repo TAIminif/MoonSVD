@@ -48,10 +48,10 @@ python scripts/verify_cli.py --official
 
 ## 初次准备
 
-项目要求 `moonc` 不低于 0.10.16。本地使用 `moonc v0.10.22` 完成检查、测试、JS 构建、示例、CLI 和源码打包。Linux CI 安装官方工具链，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。
+十二月验收要求 `moonc` 不低于 `1.0.0-rc3`。本地使用 `moonc v1.0.0-rc3` 完成检查、测试和 CLI 回归。Linux CI 安装官方工具链，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。
 
 ## 发布与安装验证
 
-版本 `guoqi/moonsvd@0.6.1` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.1)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.1`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证合法替代寄存器组、不同地址下的同名视图及其语义诊断。
+版本 `guoqi/moonsvd@0.6.2` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.2)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.2`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证合法替代寄存器组、不同地址下的同名视图及其语义诊断。
 
-安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.1 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.1) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。
+安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.2 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.2) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。

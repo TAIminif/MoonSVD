@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "guoqi/moonsvd"
 
 import {
@@ -93,9 +93,7 @@ pub fn Register::decode_field(Self, String, UInt64) -> UInt64?
 pub fn Register::decode_fields(Self, UInt64) -> Array[(String, UInt64?)]
 pub fn Register::json(Self) -> @json.Json
 
-pub struct RegisterIndex {
-  // private fields
-}
+type RegisterIndex
 pub fn RegisterIndex::at(Self, UInt64) -> Array[Register]
 pub fn RegisterIndex::find(Self, String) -> Register?
 pub fn RegisterIndex::find_all(Self, String) -> Array[Register]

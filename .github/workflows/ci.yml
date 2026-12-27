@@ -32,9 +32,18 @@ jobs:
           import re
           import subprocess
           version = subprocess.check_output(["moonc", "-v"], text=True)
-          match = re.search(r"\bv(\d+)\.(\d+)\.(\d+)", version)
-          if match is None or tuple(map(int, match.groups())) < (0, 10, 16):
-              raise SystemExit("MoonSVD requires moonc >= 0.10.16")
+          match = re.search(r"\bv(\d+)\.(\d+)\.(\d+)(?:-([\w.-]+))?(?=\+|\s|$)", version)
+          if match is None:
+              raise SystemExit(f"Cannot determine moonc version: {version.strip()}")
+          release = tuple(map(int, match.groups()[:3]))
+          prerelease = match.group(4)
+          rc = re.fullmatch(r"rc(\d+)", prerelease or "")
+          supported = release > (1, 0, 0) or (
+              release == (1, 0, 0)
+              and (prerelease is None or (rc is not None and int(rc.group(1)) >= 3))
+          )
+          if not supported:
+              raise SystemExit(f"MoonSVD requires moonc >= 1.0.0-rc3, found {version.strip()}")
           print("Compiler requirement satisfied:", version.strip())
           PY
           moon update

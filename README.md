@@ -6,7 +6,7 @@ MoonSVD 是 MoonBit 实现的 Arm CMSIS-SVD 寄存器描述库和命令行工具
 
 ## 快速运行
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)（`moonc` 不低于 0.10.16）及 Node.js 22 或更新版本。克隆仓库后运行以下命令。依赖从 Mooncakes 获取，CLI 无需安装 npm 依赖。
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)（`moonc` 不低于 1.0.0-rc3）及 Node.js 22 或更新版本。克隆仓库后运行以下命令。依赖从 Mooncakes 获取，CLI 无需安装 npm 依赖。
 
 ```sh
 git clone https://github.com/TAIminif/MoonSVD.git
@@ -56,7 +56,7 @@ moon run examples/views
 安装 [guoqi/moonsvd](https://mooncakes.io/docs/guoqi/moonsvd) 作为项目依赖：
 
 ```sh
-moon add guoqi/moonsvd@0.6.1
+moon add guoqi/moonsvd@0.6.2
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -131,7 +131,7 @@ python scripts/verify_cli.py --official
 
 RP2350 样本中的四个 16 位寄存器继承了 32 位复位掩码。`check` 报告四条 `reset-mask-width` 诊断并返回退出码 1，验证脚本逐项核对这些预期结果。
 
-当前版本为 `guoqi/moonsvd@0.6.1`。工程检查与发布证据见[终验自查](docs/acceptance.md)。
+当前版本为 `guoqi/moonsvd@0.6.2`。工程检查与发布证据见[终验自查](docs/acceptance.md)。
 
 版本变化见[更新记录](CHANGELOG.md)。
 
