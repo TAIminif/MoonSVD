@@ -22,6 +22,8 @@ node bin/moonsvd.mjs diff fixtures/timer-v1.svd fixtures/timer-v2.svd
 node bin/moonsvd.mjs diff fixtures/status-v1.svd fixtures/status-v2.svd
 ```
 
+前五条 CLI 命令应返回 0。最后两条 `diff` 预期发现差异并返回 1。
+
 - 查看寄存器。样例查询得到 `TIMER1.CAPTURE[1]`，地址 `0x40000114`，权限为只读。
 - 解码读数。`decode` 将指定寄存器的无符号数值展开为全部位域，样例输出 `ENABLE=0x1`、`MODE=0x2`。数值支持与地址相同的整数写法，超过寄存器位宽时返回退出码 2。越界或零宽位域的值为 `null`，并列入 `invalidFields`，返回退出码 1；其他位域仍可解码。该命令解释传入数值，结构检查使用 `check`。
 - 按地址查找。`at` 查询寄存器的确切起始地址，返回 `address` 和 `registers` 数组，保留同地址的全部别名视图。地址支持十进制、`0x` 十六进制、`0b` 二进制、`0o` 八进制及标准下划线分组，范围为 0 至 2⁶⁴−1，输入最多 128 个字符。未命中时返回空数组及退出码 1，地址格式错误或溢出时返回退出码 2。
@@ -56,7 +58,7 @@ moon run examples/views
 安装 [guoqi/moonsvd](https://mooncakes.io/docs/guoqi/moonsvd) 作为项目依赖：
 
 ```sh
-moon add guoqi/moonsvd@0.6.2
+moon add guoqi/moonsvd@0.6.3
 ```
 
 在使用该库的 `moon.pkg` 中添加：
@@ -109,6 +111,7 @@ moon run examples/decode
 - 读取并比较寄存器和位域的 `readAction`、`modifiedWriteValues`、`writeConstraint`。写约束支持按读值写入、使用枚举值和数值范围，寄存器约束可作为位域默认值。
 - 校验字段越界和重叠、复位值与复位掩码位宽、写约束的取值范围、同一外设内的寄存器重叠及寄存器别名。位域和寄存器按读、写访问分别检查重叠，支持只读与只写或写一次视图共享位置。解析错误包含源行列，校验结果包含来源行和完整路径。
 - 寄存器别名支持连续引用，校验循环、悬空和跨地址引用。版本比较将短名和完整路径统一后比较，报告别名目标的实际变化。
+- 寄存器数组中的 `alternateRegister` 可使用 `%s` 指定对应索引的目标。使用 `fixtures/alternate-register-arrays.svd` 可复现按地址查询两个寄存器视图。
 - 支持不同 `alternateGroup` 下同名同址寄存器，包括各视图字段、寄存器数组和嵌套组。派生外设只覆盖同名称、同分组的子项；同一作用域下同名同组仍拒绝。多视图比较按路径及分组分别匹配，声明重排无差异；存在歧义的引用明确报错。
 - `alternateGroup` 与连续别名引用可组合使用。同一作用域、地址和存储宽度的别名组会参与传递关联，循环及跨地址引用单独校验。
 - CLI 读取 UTF-8、最多 16 MiB 的常规文件。库在解析 XML 前禁用 DTD，限制单个标签最多 128 个属性、65,536 个 UTF-16 代码单元，限制 XML 层级和继承链各最多 64 层，并限制展开实例的数量、名称大小和继承合并的工作量。超出限额的输入会得到明确的解析错误。详见[验证说明](docs/verification.md)。
@@ -131,7 +134,7 @@ python scripts/verify_cli.py --official
 
 RP2350 样本中的四个 16 位寄存器继承了 32 位复位掩码。`check` 报告四条 `reset-mask-width` 诊断并返回退出码 1，验证脚本逐项核对这些预期结果。
 
-当前版本为 `guoqi/moonsvd@0.6.2`。工程检查与发布证据见[终验自查](docs/acceptance.md)。
+当前版本为 `guoqi/moonsvd@0.6.3`。工程检查与发布证据见[终验自查](docs/acceptance.md)。
 
 版本变化见[更新记录](CHANGELOG.md)。
 

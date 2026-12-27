@@ -19,6 +19,8 @@ python scripts/verify_cli.py --official
 
 0.6.1 新增六项测试，覆盖同址替代寄存器组、同名异址诊断、正常冲突、嵌套数组及继承。CLI 核对合法组视图对应的全部地址查询和失效组引用的退出码。
 
+0.6.3 新增按数组索引匹配替代寄存器的回归。同址数组预期返回零诊断，错址引用仍会报错。CLI 核对字母索引样例的地址、路径和展开后的引用。
+
 ## 异常输入
 
 - 回归测试覆盖 DTD 在进入 XML 解析前被拒绝、注释与 CDATA 中的同名文本仍可读取，以及两种声明顺序下 64 层继承成功、65 层失败。
@@ -48,10 +50,10 @@ python scripts/verify_cli.py --official
 
 ## 初次准备
 
-十二月验收要求 `moonc` 不低于 `1.0.0-rc3`。本地使用 `moonc v1.0.0-rc3` 完成检查、测试和 CLI 回归。Linux CI 安装官方工具链，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。
+十二月验收要求 `moonc` 不低于 `1.0.0-rc3`。本地使用 `moonc v1.0.0-rc3` 完成检查、测试和 CLI 回归。Linux CI 安装官方工具链，校验并记录编译器版本，覆盖四个核心后端及 Node.js CLI。Windows 上运行 native 后端测试时应使用 MoonBit 支持的 MSVC 工具链。
 
 ## 发布与安装验证
 
-版本 `guoqi/moonsvd@0.6.2` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.2)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.2`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证合法替代寄存器组、不同地址下的同名视图及其语义诊断。
+版本 `guoqi/moonsvd@0.6.3` 已发布至 [Mooncakes](https://mooncakes.io/docs/guoqi/moonsvd@0.6.3)。在不引用仓库源码的独立项目中执行 `moon add guoqi/moonsvd@0.6.3`，从注册表下载依赖，在 wasm-gc、wasm、js 三个后端完成检查和运行。验证合法替代寄存器组、不同地址下的同名视图及其语义诊断。
 
-安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.2 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.2) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。
+安装包中的 MoonBit 源码、接口、包配置及 CLI 文件与 [v0.6.3 发布源码](https://github.com/TAIminif/MoonSVD/tree/v0.6.3) 一致（文本换行统一后比较），根许可证也一致。README 提供了相同的安装命令，包元数据中的源码地址为 `https://github.com/TAIminif/MoonSVD`。

@@ -408,6 +408,18 @@ def verify_alternate_clusters():
         assert findings and all(item["code"] == "register-overlap" for item in findings)
 
 
+def verify_alternate_register_arrays():
+    fixture = FIXTURES / "alternate-register-arrays.svd"
+    report = cli("check", fixture)
+    assert report["registers"] == 4 and not report["findings"]
+    for address, index in [("0x40000000", "A"), ("0x40000004", "B")]:
+        views = cli("at", fixture, address)["registers"]
+        assert [(reg["path"], reg["alternateRegister"]) for reg in views] == [
+            (f"PORT.DATA{index}", None),
+            (f"PORT.VIEW{index}", f"DATA{index}"),
+        ]
+
+
 def verify_access_behavior():
     before = FIXTURES / "status-v1.svd"
     after = FIXTURES / "status-v2.svd"
@@ -590,6 +602,7 @@ def main():
     verify_access_behavior()
     verify_alternate_views()
     verify_alternate_clusters()
+    verify_alternate_register_arrays()
     verify_register_aliases()
     if options.official:
         if options.reference_dir:

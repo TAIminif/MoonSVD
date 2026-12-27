@@ -222,6 +222,19 @@ fn Expansion::fields(
 }
 
 ///|
+fn Instance::alternate_target(
+  self : Instance,
+  item : Resolved,
+  tag : String,
+) -> String? raise SvdError {
+  let target = item.text(tag)
+  match self.index {
+    Some(index) => target.map(name => name.replace_all(old="%s", new=index))
+    None => target
+  }
+}
+
+///|
 fn Expansion::visit(
   self : Expansion,
   path : String,
@@ -274,7 +287,9 @@ fn Expansion::visit(
           }
       }
       let behavior = item.behavior(None)
-      let alternate_register = item.text("alternateRegister")
+      let alternate_register = instance.alternate_target(
+        item, "alternateRegister",
+      )
       for label in [alternate_register, alternate_group] {
         if label is Some(value) {
           self.name_budget.reserve(value, node)
@@ -305,14 +320,7 @@ fn Expansion::visit(
       if node.name == "peripheral" {
         self.peripherals.push(key)
       } else {
-        let alternate = item
-          .text("alternateCluster")
-          .map(target => {
-            match instance.index {
-              Some(index) => target.replace_all(old="%s", new=index)
-              None => target
-            }
-          })
+        let alternate = instance.alternate_target(item, "alternateCluster")
         if alternate is Some(target) {
           self.name_budget.reserve(target, node)
         }

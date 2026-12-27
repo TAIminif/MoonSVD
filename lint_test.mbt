@@ -148,6 +148,34 @@ test "alternate register chains resolve transitively in both declaration orders"
 }
 
 ///|
+test "alternate register arrays resolve references by expanded index" {
+  let input =
+    #|<device><name>D</name><size>32</size><peripherals>
+    #|<peripheral><name>P</name><baseAddress>0</baseAddress><registers>
+    #|<register><dim>2</dim><dimIncrement>4</dimIncrement><name>DATA[%s]</name><addressOffset>0</addressOffset></register>
+    #|<register><dim>2</dim><dimIncrement>4</dimIncrement><name>VIEW[%s]</name><alternateRegister>DATA[%s]</alternateRegister><addressOffset>0</addressOffset></register>
+    #|</registers></peripheral></peripherals></device>
+  let device = @moonsvd.parse(input)
+  assert_eq(
+    device.find("P.VIEW[1]").unwrap().alternate_register,
+    Some("DATA[1]"),
+  )
+  assert_eq(device.at(4UL).map(reg => reg.path), ["P.DATA[1]", "P.VIEW[1]"])
+  assert_true(device.lint().is_empty())
+  let shifted = input.replace_all(
+    old="<alternateRegister>DATA[%s]</alternateRegister><addressOffset>0",
+    new="<alternateRegister>DATA[%s]</alternateRegister><addressOffset>4",
+  )
+  let findings = @moonsvd.parse(shifted).lint()
+  assert_eq(
+    findings
+    .filter(item => item.code == "alternate-register")
+    .map(item => item.path),
+    ["P.VIEW[0]", "P.VIEW[1]"],
+  )
+}
+
+///|
 test "cyclic or incompatible alternate chains fail for each dependent register" {
   let prefix = "<device><name>D</name><size>32</size><peripherals><peripheral><name>P</name><baseAddress>0</baseAddress><registers>"
   let suffix = "</registers></peripheral></peripherals></device>"
